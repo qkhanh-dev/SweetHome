@@ -14,7 +14,7 @@ import {
   KeyRound,
 } from "lucide-react";
 import { useForm } from "react-hook-form";
-import type { TaiKhoan, TrangThaiTaiKhoan } from "@/types/sweethome";
+import type { TaiKhoan, TrangThaiTaiKhoan, VaiTroTaiKhoan } from "@/types/sweethome";
 import { apiClient } from "@/services/apiClient";
 import { useAuthStore } from "@/stores/auth-store";
 import {
@@ -114,6 +114,43 @@ export function UserManagement() {
         nextStatus === "LOCKED"
           ? `Đã khóa tài khoản "${targetUser.username}". Người dùng này sẽ không thể đăng nhập.`
           : `Đã mở khóa tài khoản "${targetUser.username}". Tài khoản đã hoạt động trở lại.`;
+      setSuccess(msg);
+      toast.success(msg);
+    } catch (error) {
+      const msg = apiErrorMessage(error);
+      setPageError(msg);
+      toast.error(msg);
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  // Handle changing user role between ADMIN, STAFF, and CUSTOMER
+  async function handleChangeRole(targetUser: TaiKhoan, nextRole: VaiTroTaiKhoan) {
+    if (nextRole === targetUser.vaiTro) return;
+
+    if (
+      (currentUser?.maTaiKhoan === targetUser.maTaiKhoan || currentUser?.username === targetUser.username) &&
+      nextRole !== "ADMIN"
+    ) {
+      setPageError("Bạn không thể tự hạ vai trò quản trị của chính mình.");
+      return;
+    }
+
+    if (!window.confirm(`Bạn có chắc chắn muốn đổi vai trò tài khoản "${targetUser.username}" từ ${targetUser.vaiTro} sang ${nextRole}?`)) {
+      return;
+    }
+
+    setUpdatingId(targetUser.maTaiKhoan);
+    setPageError(null);
+    setSuccess(null);
+
+    try {
+      const res = await apiClient.updateUserRole(targetUser.maTaiKhoan, nextRole);
+      setUsers((current) =>
+        current.map((item) => (item.maTaiKhoan === targetUser.maTaiKhoan ? res.data : item)),
+      );
+      const msg = `Đã cập nhật vai trò tài khoản "${targetUser.username}" thành ${res.data.vaiTro}.`;
       setSuccess(msg);
       toast.success(msg);
     } catch (error) {
@@ -386,24 +423,43 @@ export function UserManagement() {
 
                         {/* Vai trò */}
                         <td className="px-4 py-3.5">
-                          {item.vaiTro === "ADMIN" && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-50 text-purple-800 border border-purple-200">
-                              <Shield className="h-3 w-3" />
-                              Quản trị viên (ADMIN)
-                            </span>
-                          )}
-                          {item.vaiTro === "STAFF" && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200">
-                              <KeyRound className="h-3 w-3" />
-                              Lễ tân (STAFF)
-                            </span>
-                          )}
-                          {item.vaiTro === "CUSTOMER" && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
-                              <Users className="h-3 w-3" />
-                              Khách hàng
-                            </span>
-                          )}
+                          <div className="flex flex-wrap items-center gap-2">
+                            {item.vaiTro === "ADMIN" && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-50 text-purple-800 border border-purple-200">
+                                <Shield className="h-3 w-3" />
+                                Quản trị viên (ADMIN)
+                              </span>
+                            )}
+                            {item.vaiTro === "STAFF" && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200">
+                                <KeyRound className="h-3 w-3" />
+                                Lễ tân (STAFF)
+                              </span>
+                            )}
+                            {item.vaiTro === "CUSTOMER" && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                                <Users className="h-3 w-3" />
+                                Khách hàng
+                              </span>
+                            )}
+
+                            <select
+                              aria-label={`Đổi vai trò tài khoản ${item.username}`}
+                              value={item.vaiTro}
+                              disabled={isSelf || isUpdating}
+                              title={
+                                isSelf
+                                  ? "Không thể tự thay đổi vai trò của chính mình"
+                                  : "Chọn vai trò mới cho tài khoản"
+                              }
+                              onChange={(e) => void handleChangeRole(item, e.target.value as VaiTroTaiKhoan)}
+                              className="rounded-md border bg-background px-2 py-1 text-xs font-medium shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <option value="ADMIN">ADMIN</option>
+                              <option value="STAFF">STAFF</option>
+                              <option value="CUSTOMER">CUSTOMER</option>
+                            </select>
+                          </div>
                         </td>
 
                         {/* Khách hàng liên kết (nếu có) */}

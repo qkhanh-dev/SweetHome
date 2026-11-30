@@ -36,9 +36,19 @@ export const changePasswordSchema = z
     path: ["xacNhanMatKhauMoi"],
   });
 
+export const customerProfileSchema = z.object({
+  hoTen: z.string().trim().min(1, "Vui lòng nhập họ tên."),
+  soDienThoai: z
+    .string()
+    .trim()
+    .regex(/^0\d{9}$/, "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0."),
+  email: z.string().trim().email("Email chưa đúng định dạng."),
+});
+
 export type RegisterValues = z.infer<typeof registerSchema>;
 export type LoginValues = z.infer<typeof loginSchema>;
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
+export type CustomerProfileValues = z.infer<typeof customerProfileSchema>;
 
 export function safeInternalPath(value: string | null | undefined, fallback = "/"): string {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
